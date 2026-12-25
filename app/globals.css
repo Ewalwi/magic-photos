@@ -1,0 +1,37 @@
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource-variable/doto';
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #000000;
+  --color-graphite: #17171a;
+  --color-paper: #f5f3ef;
+  --color-imprint: #ffb23e; /* the orange of film edge printing: what the camera sees */
+  --color-lock: #7df0b4;
+  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-dot: 'Doto Variable', monospace;
+}
+
+html, body { height: 100%; background: var(--color-ink); color: var(--color-paper); overscroll-behavior: none; }
+body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+:focus-visible { outline: 2px solid var(--color-imprint); outline-offset: 3px; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.4; }
+
+.glass { background: rgb(23 23 26 / 0.55); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); }
+.safe-top { padding-top: max(env(safe-area-inset-top), 14px); }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 20px); }
+.safe-x { padding-left: max(env(safe-area-inset-left), 16px); padding-right: max(env(safe-area-inset-right), 16px); }
+
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 600; font-size: 15px; }
+.round { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; }
+
+input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; background: transparent; }
+input[type='range']::-webkit-slider-runnable-track { height: 2px; background: rgb(245 243 239 / 0.25); }
+input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -10px; border-radius: 999px; background: var(--color-paper); }
+input[type='range']::-moz-range-track { height: 2px; background: rgb(245 243 239 / 0.25); }
+input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 999px; background: var(--color-paper); }
+
+.scan { animation: scan 1.8s cubic-bezier(.45,0,.55,1) infinite alternate; }
+@keyframes scan { from { top: 6%; } to { top: 94%; } }
+@media (prefers-reduced-motion: reduce) { .scan { animation: none; top: 50%; } }

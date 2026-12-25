@@ -1,0 +1,9 @@
+node_modules
+.next
+public/mediapipe
+public/models
+.env*.local
+*.tsbuildinfo
+certificates
+__pycache__
+e2e/shots
