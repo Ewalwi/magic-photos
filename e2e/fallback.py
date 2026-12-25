@@ -21,6 +21,9 @@ try:
             print(name, 'device subjects:', page.locator('[aria-label^="Choose "]').count())
             page.screenshot(path=f'e2e/shots/10-{name}-choose.png')
             page.get_by_role('button', name='Coach me').click()
+            zoom = page.locator('video').evaluate("(v) => Math.abs(new DOMMatrix(getComputedStyle(v).transform).a)")
+            assert 1 <= zoom <= 2 and (name != 'portrait' or zoom > 1.02), f'{name}: automatic zoom was not appropriate ({zoom})'
+            print(name, 'automatic zoom:', round(zoom, 2))
             ins = page.get_by_test_id('instruction'); ins.wait_for(); page.wait_for_timeout(1200)
             print(name, 'instruction:', ins.inner_text())
             page.screenshot(path=f'e2e/shots/11-{name}-coach.png')
@@ -34,6 +37,10 @@ try:
             page.get_by_role('button', name='Take photo').click()
             page.get_by_text('done on your phone').wait_for()
             print(name, 'offline advice: ok')
+            page.get_by_role('button', name='Edit photo').click()
+            page.get_by_role('button', name='Auto enhance').click()
+            assert float(page.locator('input[type="range"]').input_value()) > 0, f'{name}: dark photo was not brightened locally'
+            print(name, 'local auto enhance: ok')
         denied = open_page("navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); };", {'width': 390, 'height': 844})
         denied.get_by_text('Camera access is off').wait_for(); print('denied state: ok')
         b.close()

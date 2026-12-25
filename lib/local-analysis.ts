@@ -53,10 +53,14 @@ export function salientBox(d: Uint8ClampedArray, w: number, h: number): Box {
 }
 
 export function analyseOnDevice(data: Uint8ClampedArray, w: number, h: number, detections: Detection[]): SceneAnalysis {
-  const make = (label: string, bbox: Box, confidence: number): Subject => ({
-    label, bbox, target_bbox: composeTarget(bbox), confidence, zoom_recommendation: 1,
-    composition: 'rule_of_thirds', photography_tip: 'Give your subject room to breathe on one side.',
-  });
+  const make = (label: string, bbox: Box, confidence: number): Subject => {
+    const target = composeTarget(bbox);
+    const zoom = Math.sqrt((target.width * target.height) / (bbox.width * bbox.height));
+    return {
+      label, bbox, target_bbox: target, confidence, zoom_recommendation: clamp(zoom, 1, 2),
+      composition: 'rule_of_thirds', photography_tip: 'Give your subject room to breathe on one side.',
+    };
+  };
   const subjects = detections
     .filter((d) => d.box.width * d.box.height > 0.01)
     .sort((a, b) => b.score * Math.sqrt(b.box.width * b.box.height) - a.score * Math.sqrt(a.box.width * a.box.height))

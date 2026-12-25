@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Eye } from 'lucide-react';
-import { applyPreset, DEFAULT_EDITS, PRESETS, render, type Edits } from '@/lib/edit';
+import { Eye, WandSparkles } from 'lucide-react';
+import { applyPreset, autoAdjust, DEFAULT_EDITS, PRESETS, render, type Edits } from '@/lib/edit';
 import { savePhoto, type Photo } from '@/lib/db';
 import { toBlob } from '@/lib/files';
 
@@ -30,6 +30,24 @@ export function Editor({ photo, onDone }: { photo: Photo; onDone: (p: Photo) => 
     const frame = requestAnimationFrame(() => { render(source, comparing ? DEFAULT_EDITS : edits, 1080, photo.createdAt, canvas.current!); });
     return () => cancelAnimationFrame(frame);
   }, [source, edits, comparing, photo.createdAt]);
+
+  function autoEnhance() {
+    if (!source) return;
+    try {
+      const scale = Math.min(1, 720 / Math.max(source.width, source.height));
+      const width = Math.max(1, Math.round(source.width * scale));
+      const height = Math.max(1, Math.round(source.height * scale));
+      const sample = document.createElement('canvas');
+      sample.width = width; sample.height = height;
+      const context = sample.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('Canvas is unavailable.');
+      context.drawImage(source, 0, 0, width, height);
+      setEdits(autoAdjust(context.getImageData(0, 0, width, height).data, width, height, edits.dateStamp));
+      setError('');
+    } catch {
+      setError('Auto enhance is unavailable for this photo. You can still adjust it manually.');
+    }
+  }
 
   async function save() {
     if (!source) return;
@@ -60,6 +78,8 @@ export function Editor({ photo, onDone }: { photo: Photo; onDone: (p: Photo) => 
         </div>
       </div>
       <section className="safe-bottom safe-x pt-3 landscape:w-80 landscape:overflow-y-auto">
+        <button onClick={autoEnhance} disabled={!source} className="pill w-full bg-imprint text-ink"><WandSparkles size={18} />Auto enhance</button>
+        <p className="mt-2 text-center text-xs text-paper/55">Balanced on this device. Fine-tune any setting below.</p>
         <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Film looks">
           {PRESETS.map((p) => (
             <button key={p.name} aria-pressed={edits.preset === p.name} onClick={() => setEdits(applyPreset(p.name, edits))} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${edits.preset === p.name ? 'bg-imprint text-ink' : 'bg-graphite'}`}>{p.name}</button>

@@ -3,6 +3,8 @@ import { Coach, guide } from '../lib/guidance';
 import { Tracker, type Gray } from '../lib/tracker';
 import { center, mirror, reachableTarget, rezoom, boxAt } from '../lib/geometry';
 import { analysisSchema, parseJson } from '../lib/schema';
+import { analyseOnDevice } from '../lib/local-analysis';
+import { autoAdjust } from '../lib/edit';
 import type { Box } from '../lib/types';
 
 // A tiny pinhole world: the camera has a position; the frame is what it sees.
@@ -103,6 +105,23 @@ describe('helpers', () => {
   it('rezoom is reversible', () => {
     const b = boxAt(0.3, 0.7, 0.2, 0.1);
     expect(rezoom(rezoom(b, 1, 2), 2, 1).x).toBeCloseTo(b.x);
+  });
+  it('recommends a tighter local zoom for small subjects', () => {
+    const pixels = new Uint8ClampedArray(100 * 100 * 4);
+    const small = analyseOnDevice(pixels, 100, 100, [{ label: 'person', score: 0.9, box: boxAt(0.5, 0.5, 0.1, 0.1) }]);
+    const large = analyseOnDevice(pixels, 100, 100, [{ label: 'person', score: 0.9, box: boxAt(0.5, 0.5, 0.8, 0.8) }]);
+    expect(small.subjects.find((s) => s.label === 'Person')?.zoom_recommendation).toBeGreaterThan(1);
+    expect(large.subjects.find((s) => s.label === 'Person')?.zoom_recommendation).toBe(1);
+  });
+  it('suggests a local exposure and white-balance correction', () => {
+    const pixels = new Uint8ClampedArray(20 * 20 * 4);
+    for (let i = 0; i < pixels.length; i += 4) {
+      pixels[i] = 65; pixels[i + 1] = 50; pixels[i + 2] = 35; pixels[i + 3] = 255;
+    }
+    const edits = autoAdjust(pixels, 20, 20, true);
+    expect(edits.exposure).toBeGreaterThan(0);
+    expect(edits.temperature).toBeLessThan(0);
+    expect(edits.dateStamp).toBe(true);
   });
   it('validates AI replies', () => {
     const b = { x: 0.1, y: 0.1, width: 0.2, height: 0.2 };

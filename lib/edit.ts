@@ -1,4 +1,6 @@
 /** Non-destructive edits: the original is never touched; this renders from it. */
+import { clamp } from './geometry';
+
 export interface Edits {
   preset: string;
   exposure: number; contrast: number; saturation: number; temperature: number;
@@ -23,6 +25,45 @@ export const PRESETS: Preset[] = [
 export const DEFAULT_EDITS: Edits = { preset: 'Original', exposure: 0, contrast: 0, saturation: 0, temperature: 0, grain: 0, vignette: 0, sharpness: 0, dateStamp: false };
 
 export const applyPreset = (name: string, keep: Edits): Edits => ({ ...DEFAULT_EDITS, dateStamp: keep.dateStamp, ...PRESETS.find((p) => p.name === name)?.values, preset: name });
+
+/** Conservative, deterministic corrections estimated from image pixels on-device. */
+export function autoAdjust(data: Uint8ClampedArray, w: number, h: number, dateStamp = false): Edits {
+  const histogram = new Uint32Array(256);
+  let red = 0, blue = 0, saturation = 0;
+  const count = w * h;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const l = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+    histogram[l]++;
+    red += r; blue += b;
+    const high = Math.max(r, g, b), low = Math.min(r, g, b);
+    saturation += high ? (high - low) / high : 0;
+  }
+  const percentile = (p: number) => {
+    const threshold = count * p;
+    let total = 0;
+    for (let i = 0; i < histogram.length; i++) {
+      total += histogram[i];
+      if (total >= threshold) return i;
+    }
+    return 255;
+  };
+  const median = percentile(0.5);
+  const range = percentile(0.9) - percentile(0.1);
+  const temperatureBias = (red - blue) / count;
+  const exposure = clamp(Math.round(100 * Math.log2(112 / Math.max(median, 1))), -30, 30);
+  const contrast = clamp(Math.round((155 - range) * 0.22), -12, 16);
+  const color = clamp(Math.round((0.32 - saturation / count) * 45), -12, 12);
+  const temperature = Math.abs(temperatureBias) > 28 ? clamp(Math.round(-temperatureBias * 0.18), -10, 10) : 0;
+  return {
+    ...DEFAULT_EDITS,
+    exposure,
+    contrast,
+    saturation: color,
+    temperature,
+    dateStamp,
+  };
+}
 
 export function processPixels(d: Uint8ClampedArray, w: number, h: number, e: Edits) {
   const tone = PRESETS.find((p) => p.name === e.preset)?.tone ?? flat;

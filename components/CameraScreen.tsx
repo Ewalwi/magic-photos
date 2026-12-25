@@ -124,8 +124,16 @@ export function CameraScreen({ active, ai, onBack, onGallery, onCapture }: {
     // The template comes from the analysed frame; the phone may have moved since.
     const t = new Tracker(p.shot.gray, subject.bbox);
     if (!t.usable) { setNotice('That area is too plain to follow. Choose another subject.'); return; }
-    const now = grabGray();
-    if (!t.reacquire(now)) t.lost = true;
+    const nextZoom = Math.min(2, Math.max(1, zoom * subject.zoom_recommendation));
+    const nextBox = clampBox(rezoom(subject.bbox, zoom, nextZoom));
+    if (nextZoom !== zoom) {
+      view.current = { ...view.current, zoom: nextZoom };
+      setZoom(nextZoom);
+      t.setBox(grabGray(), nextBox);
+    } else {
+      const now = grabGray();
+      if (!t.reacquire(now)) t.lost = true;
+    }
     tracker.current = t;
     setLive(null);
     setPhase({ ...p, name: 'coach', selected });
@@ -205,8 +213,6 @@ export function CameraScreen({ active, ai, onBack, onGallery, onCapture }: {
   const frozen = phase.name === 'analysing' || phase.name === 'choose';
   const ready = camera.state === 'ready';
   const Arrow = live ? ARROWS[live.move] : ArrowUp;
-  const suggestedZoom = phase.name === 'coach' && live?.locked && planned && planned.zoom_recommendation >= 1.3 && zoom === 1;
-
   return (
     <main className="fixed inset-0 overflow-hidden bg-ink">
       <div ref={viewRef} className="absolute inset-0 overflow-hidden">
@@ -283,6 +289,7 @@ export function CameraScreen({ active, ai, onBack, onGallery, onCapture }: {
         {phase.name === 'choose' && (
           <div className="glass w-full max-w-md rounded-3xl p-4 landscape:max-h-full landscape:w-60 landscape:overflow-y-auto">
             <p className="text-sm text-paper/70">{phase.analysis.scene_description}</p>
+            <p className="mt-2 text-xs text-paper/55">Tap a subject in the photo or choose its name. Zoom adjusts automatically when coaching starts.</p>
             <div className="mt-3 flex gap-2 overflow-x-auto">
               {phase.analysis.subjects.map((s, i) => (
                 <button key={i} onClick={() => setPhase({ ...phase, selected: i })} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${i === phase.selected ? 'bg-imprint text-ink' : 'bg-paper/10'}`}>{s.label}</button>
@@ -299,7 +306,6 @@ export function CameraScreen({ active, ai, onBack, onGallery, onCapture }: {
             ))}
           </div>
         )}
-        {suggestedZoom && <button onClick={() => changeZoom(Math.min(2, planned!.zoom_recommendation >= 1.75 ? 2 : 1.5))} className="pill glass">Try a closer crop</button>}
         {(phase.name === 'live' || phase.name === 'coach') && ready && (
           <>
             <div className="glass flex rounded-full p-1" role="group" aria-label="Digital zoom">
